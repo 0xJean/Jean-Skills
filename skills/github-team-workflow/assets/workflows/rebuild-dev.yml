@@ -1,0 +1,116 @@
+# AoneFlow disposable integration pool rebuilder.
+# Resets `dev` cleanly to `origin/main` and merges all open PRs labeled `env:dev`.
+# Conflicting PRs are skipped with a PR comment instead of breaking the whole `dev` environment.
+#
+# Important Ruleset & token requirements:
+# - Rebuilding from `origin/main` requires `--force-with-lease` on `dev` (a merge-reset commit
+#   whose parent is old `dev` would mark previously merged `feat/*` branches as ancestors and
+#   silently skip their changes on re-merge).
+# - Keep force-push blocked for humans on `dev`, and grant `dev` Ruleset bypass ONLY to a
+#   dedicated GitHub App token stored in `secrets.DEV_REBUILD_TOKEN` (fall back to GITHUB_TOKEN
+#   only if `dev` is unprotected).
+name: Rebuild dev integration pool
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      label:
+        description: "PR label selecting active branches to integrate into dev"
+        required: false
+        default: "env:dev"
+
+concurrency:
+  group: rebuild-dev
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+  pull-requests: write
+
+jobs:
+  rebuild-dev:
+    name: Rebuild dev from main + env:dev PRs
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          token: ${{ secrets.DEV_REBUILD_TOKEN || secrets.GITHUB_TOKEN }}
+
+      - name: Configure Git identity
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+      - name: Reset dev to origin/main and merge active env:dev PRs
+        env:
+          GH_TOKEN: ${{ secrets.DEV_REBUILD_TOKEN || secrets.GITHUB_TOKEN }}
+          DEV_LABEL: ${{ inputs.label || 'env:dev' }}
+        run: |
+          git fetch origin +refs/heads/main:refs/remotes/origin/main
+          MAIN_SHA=$(git rev-parse --verify 'origin/main^{commit}')
+          MAIN_SHORT=$(git rev-parse --short "$MAIN_SHA")
+
+          OLD_DEV_SHA=""
+          if git ls-remote --exit-code --heads origin dev >/dev/null 2>&1; then
+            git fetch origin +refs/heads/dev:refs/remotes/origin/dev
+            OLD_DEV_SHA=$(git rev-parse --verify 'origin/dev^{commit}')
+          fi
+
+          git switch --force-create dev "$MAIN_SHA"
+
+          # List open non-fork PRs carrying the integration label, oldest first.
+          PRS_JSON=$(gh pr list \
+            --state open \
+            --label "$DEV_LABEL" \
+            --limit 100 \
+            --json number,headRefName,isCrossRepository \
+            --jq 'sort_by(.number) | map(select(.isCrossRepository == false))')
+
+          MERGED=()
+          SKIPPED=()
+
+          while IFS=$'\t' read -r pr_num head_ref; do
+            [ -z "$pr_num" ] && continue
+            if ! git fetch origin "refs/heads/${head_ref}"; then
+              echo "Skipping PR #${pr_num} (${head_ref}): branch no longer available on origin."
+              SKIPPED+=("#${pr_num} (\`${head_ref}\` - fetch failed)")
+              continue
+            fi
+            PR_SHA=$(git rev-parse --verify 'FETCH_HEAD^{commit}')
+            echo "Integrating PR #${pr_num} (${head_ref} @ ${PR_SHA:0:7})..."
+            if git merge --no-ff --no-edit -m "chore(dev): integrate PR #${pr_num} (${head_ref})" "$PR_SHA"; then
+              MERGED+=("#${pr_num} (\`${head_ref}\` @ \`${PR_SHA:0:7}\`)")
+            else
+              git merge --abort || true
+              SKIPPED+=("#${pr_num} (\`${head_ref}\` @ \`${PR_SHA:0:7}\`)")
+              gh pr comment "$pr_num" --body "Skipped during \`dev\` integration rebuild on \`main\` (\`${MAIN_SHORT}\`) due to merge conflicts with another \`${DEV_LABEL}\` PR. Resolve conflicts on a temporary integration branch targeting \`dev\` (never merge \`dev\` back into \`${head_ref}\`), or coordinate ship order on \`main\`."
+            fi
+          done < <(jq -r '.[] | [.number, .headRefName] | @tsv' <<< "$PRS_JSON")
+
+          if [ -n "$OLD_DEV_SHA" ]; then
+            git push --force-with-lease="refs/heads/dev:${OLD_DEV_SHA}" origin dev
+          else
+            git push -u origin dev
+          fi
+
+          merged_count="${#MERGED[@]}"
+          skipped_count="${#SKIPPED[@]}"
+          merged_list="none"
+          skipped_list="none"
+          if [ "$merged_count" -gt 0 ]; then
+            merged_list=$(IFS=', '; echo "${MERGED[*]}")
+          fi
+          if [ "$skipped_count" -gt 0 ]; then
+            skipped_list=$(IFS=', '; echo "${SKIPPED[*]}")
+          fi
+
+          SUMMARY_FILE="${GITHUB_STEP_SUMMARY:-/dev/null}"
+          {
+            echo "### Rebuilt \`dev\` from \`main\` (\`${MAIN_SHORT}\`)"
+            echo ""
+            echo "- **Included PRs (${merged_count}):** ${merged_list}"
+            echo "- **Skipped PRs (${skipped_count}):** ${skipped_list}"
+          } >> "$SUMMARY_FILE"

@@ -2,7 +2,11 @@
 
 Use this reference when cutting a release branch, tagging release candidates (`rc`) or production versions, promoting build artifacts, running a P0 hotfix, rolling back a release, or back-merging `main` into `dev`.
 
-## Release flow (`dev -> release/* -> main -> dev`)
+## Release flows by topology
+
+- **AoneFlow (Clean-Base Selective Release):** Cut `release/vX.Y.Z` (or separate `-nonapp` / `-app` batches) from **remote `main`**, merge only selected clean `feat/*` / `epic/*` branches, tag `rc` -> `staging` QA -> `main` -> rebuild `dev` from new `main`. See [aoneflow.md](aoneflow.md) for selective assembly, `epic/*` rules, and rebuildable `dev` automation.
+- **Scaled TBD (Release Flow):** Cut scheduled `release/vX.Y.Z` from **remote `main`** when code freeze or App store review is required (with incomplete features gated by Feature Flags). Fix bugs on `main` **first**, then `cherry-pick -x` into the active `release/vX.Y.Z` so fixes never regress in the next release. For continuous delivery or libraries without freeze branches, tag `main` directly or use `release-please`.
+- **Dual-Trunk (`dev -> release/* -> main -> dev`):**
 
 ```text
 1. Cut release/vX.Y.Z from dev (code freeze)
@@ -58,7 +62,7 @@ Rules:
 - Never tag `dev`.
 - Protect `v*` with two layered Tag Rulesets: an immutability Ruleset (`Restrict updates` + `Restrict deletions`, **no bypass**) and a separate creation Ruleset (`Restrict creations` only, bypassed by Maintainers / Release Managers); see [repo-bootstrap.md](repo-bootstrap.md#github-rulesets-configuration).
 - **Tags are immutable:** If a local tag is wrong before push, delete and recreate locally. Once pushed, never delete or move it—increment `-rc.(N+1)` or publish a new `PATCH` version.
-- **Changelog tooling:** In dual-trunk + `release/*` workflows, use `git-cliff`, `conventional-changelog`, or GitHub's built-in `Generate release notes` rather than `release-please` or `semantic-release` (which expect single-trunk release PRs and conflict with manual `release/*` branches). Reserve `release-please` for Lite Single-Trunk repositories.
+- **Changelog tooling:** In **AoneFlow** and **Dual-Trunk** workflows with manual `release/*` branches, use `git-cliff`, `conventional-changelog`, or GitHub's built-in `Generate release notes` rather than `release-please` or `semantic-release` (which expect single-trunk release PRs and conflict with manual `release/*` branches). Reserve `release-please` for **Scaled TBD** repositories without manual `release/*` branches.
 
 ### Tag commands
 
@@ -137,14 +141,26 @@ APPROVED_SHA="<approved-main-merge-commit-sha>" \
 - **Immediate mitigation:** Redeploy the previous known-good production tag/digest through the ops pipeline.
 - **Forward fix / code revert:** Revert the offending commit(s) via a `hotfix/*` PR to `main` and publish a new `PATCH` tag. Never delete or move an existing tag.
 
+## Multi-repo and mobile App rollout order
+
+When a release spans database schemas, backend services, web/admin portals, and mobile Apps (iOS / Android), never deploy App and backend simultaneously, and never ship the App first:
+
+1. **Maintain backward compatibility (Expand-Contract):** Database migrations and backend APIs must remain compatible with currently live older App versions (which coexist during store review and user upgrade windows). Add nullable columns/new endpoints first; remove deprecated fields only after old App versions are retired.
+2. **Staging compatibility smoke test (mandatory for App releases):** On `staging`, QA verifies **both** (a) the new App RC build against `staging` backend, and (b) the **currently live production App version** pointed at `staging` backend to prove zero regressions for existing users.
+3. **Strict production rollout sequence:**
+   - **Non-App batch:** `db` -> backend services (`go` / `node` / workers) -> web / admin frontend.
+   - **App-coupled batch:** `db` -> backend services -> web / admin -> build production App pointing at `production` backend & submit to App Store / Play Store -> merge App `release/*` into `main` and tag `vX.Y.Z` after store approval.
+4. Keep non-App batches and App-coupled batches on separate release trains (`release/vX.Y.Z-nonapp` vs `release/vX.Y.Z-app`) so backend/admin fixes are not blocked by mobile store review windows.
+
 ## Release checklist
 
 Include this checklist in release PRs to `main`:
 
 - [ ] All target Issues/PRs merged and CI green
-- [ ] Staging regression passed and QA signed off (`qa-approved`)
-- [ ] Database migrations reviewed and rollback path verified
+- [ ] Staging regression passed and QA signed off (`qa-approved` or replacement QA gate)
+- [ ] For App-coupled releases: legacy production App smoke-tested against `staging` backend
+- [ ] Database migrations reviewed (Expand-Contract) and rollback path verified
 - [ ] Environment variables, secrets, and Feature Flags confirmed
-- [ ] Release Notes / Changelog prepared
-- [ ] Release window, Release Manager, and rollback owner confirmed
+- [ ] Release Notes / Changelog / Release Manifest prepared
+- [ ] Release window, rollout order, Release Manager, and rollback owner confirmed
 - [ ] Post-release monitoring plan ready (error rates and core SLIs)

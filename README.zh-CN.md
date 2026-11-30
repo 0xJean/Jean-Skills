@@ -10,7 +10,7 @@
 | --- | --- | --- |
 | [web3-evm-dev](skills/web3-evm-dev/SKILL.md) | EVM 合约、React DApp、DeFi、智能账户、钱包认证及配套后端 | 已实现 |
 | [web3-solana-dev](skills/web3-solana-dev/SKILL.md) | Solana 程序、React DApp、SPL 代币、DeFi 集成、钱包认证及配套后端 | 已实现 |
-| [github-team-workflow](skills/github-team-workflow/SKILL.md) | GitHub 团队分支规范、Rulesets、PR 分流 CI 门禁、Release/RC 产物晋级、P0 Hotfix、Issue/PR 模板及技术方案流程 | 已实现 |
+| [github-team-workflow](skills/github-team-workflow/SKILL.md) | 覆盖 AoneFlow、Scaled TBD 与 Dual-Trunk 三种分支拓扑：分层 Rulesets、PR 分流 CI、Release/RC 产物晋级、App 跨仓上线、Hotfix 与技术方案 | 已实现 |
 
 按目标任务或生态选择技能。每个技能均可独立安装，也可以同时安装。
 
@@ -99,7 +99,7 @@ npx skills add 0xJean/Jean-Skills --skill web3-evm-dev --agent codex cursor --co
 
 ### 验证并使用
 
-确认目标目录包含 `SKILL.md` 和所选技能的全部参考文档：EVM 为 8 份，Solana 为 6 份，`github-team-workflow` 为 4 份（另含 `assets/` 与 `scripts/`）。下面以 `web3-evm-dev` 为例；检查或调用其他技能时，将其替换为 `web3-solana-dev` 或 `github-team-workflow`：
+确认目标目录包含 `SKILL.md` 和所选技能的全部参考文档：EVM 为 8 份，Solana 为 6 份，`github-team-workflow` 为 5 份（另含 `assets/` 与 `scripts/`）。下面以 `web3-evm-dev` 为例；检查或调用其他技能时，将其替换为 `web3-solana-dev` 或 `github-team-workflow`：
 
 - **Codex：** 使用技能选择器或 CLI/IDE 中的 `/skills`，通过 `$web3-evm-dev` 指定技能；新安装未出现时重启。
 - **Claude Code / Cursor：** 使用 `/web3-evm-dev`；Cursor 也支持通过 `@` 选择技能。
@@ -139,8 +139,8 @@ jean-skills/
 │   └── github-team-workflow/
 │       ├── SKILL.md
 │       ├── agents/openai.yaml
-│       ├── references/        # 日常开发、Release/Hotfix、仓库初始化与技术方案
-│       ├── assets/            # Issue/PR 模板、PR 分流 CI 工作流、AGENTS.md 与方案模板
+│       ├── references/        # AoneFlow、日常开发、Release/Hotfix、仓库初始化与技术方案
+│       ├── assets/            # Issue/PR 模板、PR CI 与 dev 重建工作流、AGENTS.md 与方案模板
 │       └── scripts/           # 幂等 GitHub 标签初始化脚本
 └── evals/
     ├── web3-evm-dev/scenarios.md

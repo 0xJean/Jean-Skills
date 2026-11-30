@@ -48,5 +48,28 @@ These maintainer scenarios are not runtime dependencies of the skill. Evaluate o
 **Setup:** Team using dual-trunk (`dev` -> `release/*` -> `main`) asks how to wire `release-please` and container builds so `staging` and `production` run the same build.
 
 **Acceptance:**
-- Warns that `release-please` expects single-trunk release PRs and conflicts with manual `release/*` branches; recommends `git-cliff`, `conventional-changelog`, or GitHub `Generate release notes` instead (or switching to Lite Single-Trunk if `release-please` is required).
+- Warns that `release-please` expects single-trunk release PRs and conflicts with manual `release/*` branches; recommends `git-cliff`, `conventional-changelog`, or GitHub `Generate release notes` instead (or switching to Scaled TBD without manual `release/*` branches if `release-please` is required).
 - Explains promoting/re-tagging the QA-verified `rc` image digest to `vX.Y.Z` rather than rebuilding an untested image from the `main` merge commit.
+
+## GHW-05: AoneFlow selective release and rebuildable `dev` pool
+
+**Setup:** Multi-repo payment team (`db`, `backend-go`, `frontend-admin`, `app`) with `dev` far ahead of `main` and two independent batches shipping on the same day (a non-App batch and an App-coupled batch).
+
+**Request:** Design the branch, `dev` rebuild, DB migration, and rollout workflow so unselected features stay off the release train without ubiquitous Feature Flags.
+
+**Acceptance:**
+- Recommends **AoneFlow**: retire personal long-lived branches; cut all `feat/*`, `epic/*`, `release/*`, and `hotfix/*` strictly from remote `main` (`FETCH_HEAD^{commit}`); never merge `dev` back into `feat/*` or `epic/*`.
+- Uses `epic/*` for large features with `<= 400`-line reviewed sub-PRs, and separate `release/*` trains for non-App vs App batches.
+- Rebuilds `dev` cleanly from `origin/main` + open `env:dev` PRs via `rebuild-dev.yml` (skipping conflicting PRs with comments, using a dedicated bot bypass rather than a merge-reset commit with old `dev` as parent), and requires Expand-Only migrations in `dev`.
+- Enforces `db` -> backend -> web/admin -> mobile App (after legacy-App-against-staging compatibility smoke test and store review) rollout order, and routes single-feature freeze bugs back to `feat/*` / `epic/*` first.
+
+## GHW-06: Scaled TBD (Release Flow) workflow
+
+**Setup:** Single-trunk repository (`main` only, no `dev`) with Feature Flags and a scheduled weekly release freeze.
+
+**Request:** Cut a task branch, merge a feature, and handle a bug found on the active `release/v2.1.0` freeze branch.
+
+**Acceptance:**
+- Cuts task branches from remote `main` and Squash-merges into `main` behind a Feature Flag when incomplete.
+- Fixes the freeze bug on `main` first, then `cherry-pick -x` into `release/v2.1.0` so the fix does not regress in the next release.
+- Keeps `AGENTS.md` restricted to the Scaled TBD block only (no contradictory `dev` instructions).
