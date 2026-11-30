@@ -42,6 +42,7 @@ upsert_label "priority:p3" "c5def5" "Low priority optimization; deferrable"
 # Status and workflow labels
 upsert_label "needs-info" "d876e3" "Waiting for reproduction steps or clarification"
 upsert_label "blocked" "e99695" "Blocked by an external or cross-repo dependency"
+upsert_label "env:dev" "0075ca" "Include open PR in AoneFlow dev integration pool rebuilds"
 upsert_label "qa-approved" "0e8a16" "Verified on staging and signed off by QA"
 
 # Resolution and onboarding labels

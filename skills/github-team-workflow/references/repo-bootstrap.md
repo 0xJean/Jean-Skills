@@ -20,7 +20,8 @@ Use this reference when bootstrapping a new repository, auditing an existing rep
     deploy-dev.yml       # Auto-deploy dev on push to dev (calls ops reusable workflow)
     deploy-staging.yml   # Auto-deploy staging on v*-rc.* tag (calls ops reusable workflow)
     release.yml          # Create GitHub Release & promote artifact to production on v* tag
-    sync-main-to-dev.yml # Open main -> dev PR (or emit sync/* guide when diverged)
+    sync-main-to-dev.yml # Dual-Trunk: open main -> dev PR (or emit sync/* guide when diverged)
+    rebuild-dev.yml      # AoneFlow: rebuild disposable dev pool from origin/main + env:dev PRs
 AGENTS.md                # Self-contained agent instructions (<= 200 lines)
 CONTRIBUTING.md          # Human quick-start + link to full handbook
 docs/design/             # Single-repo large feature design docs (NNNN-short-name.md)
@@ -44,12 +45,17 @@ Keep `pr-dev.yml` and `pr-main.yml` separate so daily `dev` PRs stay fast (< 10 
 - **Pre-merge (`PR -> main`):** Apply `qa-approved` before merging when using `pr-main.yml` as-is. If designated QA identity must be enforced before merge, replace `qa-gate` with a QA team PR review requirement (`CODEOWNERS` / Ruleset) or a workflow check verifying an `APPROVED` review from a QA team member.
 - **Post-merge deployment (`production` Environment):** GitHub Environment Required Reviewers runs **after** the `vX.Y.Z` tag is pushed on `main` (at deployment time) and does not satisfy `pr-main.yml`'s `qa-gate` job; configure it as a separate deployment gate (or remove `qa-gate` if pre-merge label gating is not desired).
 
-### Adapting for Lite Single-Trunk repositories
+### Adapting by topology
 
-If the repository uses **Lite Single-Trunk** (no permanent `dev` branch):
-- Omit `pr-main.yml` and `sync-main-to-dev.yml`; adapt `pr-dev.yml` as `.github/workflows/pr-ci.yml` targeting `branches: [main]`, and trim `main`, `release/*`, and `sync/*` from `branch-check` (add `release-please--*` if using `release-please`).
-- Protect only `main` (1-2 reviewers, Squash merge, linear history optional) and `v*` tags (using the two layered Tag Rulesets below).
-- Automated release PR tools such as `release-please` work cleanly in this mode.
+- **AoneFlow (Clean-Base Selective Release):**
+  - Use [rebuild-dev.yml](../assets/workflows/rebuild-dev.yml) instead of `sync-main-to-dev.yml`, and grant `dev` force-push Ruleset bypass **only** to the dedicated `DEV_REBUILD_TOKEN` GitHub App (humans remain blocked).
+  - Target `pr-dev.yml` at `epic/*` and `release/*` (allowing `feat/*`, `fix/*`, `docs/*`, `chore/*` into `epic/*` and during `release/*` batch assembly; restrict to `fix/*`, `docs/*`, `chore/*` during freeze), and keep `pr-main.yml` targeting `main` only. See [aoneflow.md](aoneflow.md).
+- **Scaled Trunk-Based Development (TBD / Release Flow):**
+  - Omit `sync-main-to-dev.yml` and `rebuild-dev.yml`; adapt `pr-dev.yml` as `.github/workflows/pr-ci.yml` targeting `branches: [main]` (and `'release/*'` if using Release Flow freeze branches), trimming `main`, `release/*`, and `sync/*` from `branch-check` (add `release-please--*` if using `release-please`).
+  - Protect `main` (1-2 reviewers, Squash merge, linear history optional), `release/*` if used, and `v*` tags (using the two layered Tag Rulesets below).
+  - Automated release PR tools such as `release-please` work cleanly when not using manual `release/*` branches.
+- **Dual-Trunk:**
+  - Use `pr-dev.yml` (`branches: [dev, 'release/*']`), `pr-main.yml` (`branches: [main]`), and `sync-main-to-dev.yml` as shown in the table above.
 
 ## GitHub Rulesets configuration
 
@@ -92,10 +98,10 @@ Keep application rules in each business repository and deployment pipelines/prod
 
 ### `AGENTS.md` guidelines
 
-- Keep `AGENTS.md` under **200 lines** and include a ruleset version header (e.g. `Workflow spec: v1.0`) so drift across repositories is easy to detect.
+- Keep `AGENTS.md` under **200 lines**, include a ruleset version header (e.g. `Workflow spec: v1.1`), and keep **only** the repository's selected topology block (delete the other two options from [AGENTS.md.tmpl](../assets/AGENTS.md.tmpl)).
 - **Include:** branch naming, commit and PR conventions, Issue linking, common local dev/test commands, security rules, and a short summary of design-doc tiers.
 - **Omit (link instead):** server topology, full release runbooks, and verbose copies of rules already enforced by GitHub Rulesets.
-- Keep `AGENTS.md` as the single local source of truth; point tool-specific files (such as `CLAUDE.md`) to it or symlink them to avoid drift.
+- Keep `AGENTS.md` as the single local source of truth; point `CLAUDE.md` to it using `@AGENTS.md` (safe on macOS, Linux, and Windows) or a symlink on macOS/Linux to avoid drift.
 
 ## Bootstrap execution checklist
 

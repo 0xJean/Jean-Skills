@@ -6,15 +6,16 @@ Use this reference when creating Issues, cutting task branches, writing commits,
 
 | Branch | Naming pattern | Cut from | PR target | Merge method | Lifecycle |
 | --- | --- | --- | --- | --- | --- |
-| Production trunk | `main` | Long-lived | None | None | Accepts only `release/*` and `hotfix/*` (or task branches via Squash in Lite mode); no direct push or force push |
-| Integration trunk | `dev` | Long-lived (Dual-Trunk only) | None | None | Accepts task branches (Squash) and `main`/`release/*`/`sync/*` back-merges (Merge commit); no force push |
-| Task branch | `feat/<id>-<slug>`, `fix/<id>-<slug>`, `chore/<slug>`, `refactor/<slug>`, `docs/<slug>` | Remote `dev` (or `main` in Lite mode) | `dev` (or `main` in Lite mode) | **Squash** | Short-lived (a few days); rebase onto target regularly; `--force-with-lease` allowed; auto-delete on merge |
-| Back-merge sync | `main`, `release/*`, or `sync/<slug>` | `main` / `release/*` (when not diverged) or remote `dev` (for `sync/*`) | `dev` | **Merge commit** | Opened after every `release/*` or `hotfix/*` merges into `main`, or periodically during long freezes |
+| Production trunk | `main` | Long-lived | None | None | **AoneFlow / Dual-Trunk:** accepts `release/*` and `hotfix/*` (Merge commit). **Scaled TBD:** accepts task branches (Squash); no direct push or force push |
+| Integration trunk / pool | `dev` | Long-lived (not used in Scaled TBD) | None | None | **AoneFlow:** rebuildable pool from `origin/main` + `env:dev` PRs (never merges to `main`, see [aoneflow.md](aoneflow.md)). **Dual-Trunk:** release upstream accepting task branches (Squash) and `main`/`release/*`/`sync/*` back-merges (Merge commit) |
+| Feature epic (AoneFlow large features) | `epic/<id>-<slug>` | Remote `main` | `release/*` (selected batch) | **Merge commit** | Groups `<= 400`-line sub-PRs for large features before selective release |
+| Task branch | `feat/<id>-<slug>`, `fix/<id>-<slug>`, `chore/<slug>`, `refactor/<slug>`, `docs/<slug>` | Remote `main` (**AoneFlow** / **Scaled TBD**) or remote `dev` (**Dual-Trunk**) | `epic/*` or `release/*` (**AoneFlow**), `main` (**Scaled TBD**), or `dev` (**Dual-Trunk**) | **Squash** | Short-lived; rebase onto base trunk regularly; `--force-with-lease` allowed; auto-delete on merge |
+| Back-merge sync (Dual-Trunk) | `main`, `release/*`, or `sync/<slug>` | `main` / `release/*` (when not diverged) or remote `dev` (for `sync/*`) | `dev` | **Merge commit** | Opened after every `release/*` or `hotfix/*` merges into `main`, or periodically during long freezes |
 
 Rules:
-- Only `main` and `dev` are long-lived branches; do not create personal long-lived branches.
-- Include the Issue number on feature and bug branches (`feat/123-sms-login`, `fix/456-null-guard`). Omit the number only for tiny chores/typos that do not require an Issue.
-- Keep the integration trunk (`dev`, or `main` in Lite mode) always buildable and runnable. Hide unfinished features behind a **Feature Flag**. If a merged PR breaks the trunk, **revert** it first rather than patching forward.
+- Do not create personal long-lived branches (retire per-developer branches).
+- Include the Issue or batch `<id>` on feature and bug branches (`feat/123-sms-login`, `fix/456-null-guard`). Omit the number only for tiny chores/typos that do not require an Issue.
+- Keep the active integration trunk (`dev` in Dual-Trunk, `main` in Scaled TBD) always buildable and runnable; hide incomplete features behind a **Feature Flag** when merging into a shared release trunk. In **AoneFlow**, keep unselected features off `release/*` and never merge `dev` back into `feat/*` or `epic/*`. If a merged PR breaks the trunk, **revert** it first rather than patching forward.
 
 ## Issue workflow and triage
 
@@ -34,7 +35,7 @@ Issues are the entry point for tracked work inside a repository. External produc
 | Type | `type:bug`, `type:feature`, `type:hotfix` | Applied automatically by Issue forms |
 | Priority | `priority:p0`, `priority:p1`, `priority:p2`, `priority:p3` | P0: outage/data risk (immediate hotfix); P1: core flow, current cycle; P2: normal backlog; P3: nice-to-have |
 | Area | `area:frontend`, `area:backend`, `area:infra` (adapt to repo) | Maps to `CODEOWNERS` |
-| Status | `needs-info`, `blocked` | Missing reproduction/spec; waiting on external dependency |
+| Status | `needs-info`, `blocked`, `env:dev` | Missing reproduction/spec; external blocker; include open PR in AoneFlow `dev` pool rebuilds |
 | Resolution / Meta | `duplicate`, `wontfix`, `good first issue`, `qa-approved` | Closure metadata and QA sign-off |
 
 ### Issue lifecycle and closing semantics
@@ -55,14 +56,15 @@ Because GitHub auto-closes `Closes #123` / `Fixes #123` **only when the PR merge
 
 1. **Create or claim the Issue:** Confirm acceptance criteria (or bug reproduction steps) and technical design tier (see [tech-design.md](tech-design.md)).
 2. **Cut a fresh task branch from the remote base trunk:**
-   - **Standard Dual-Trunk** (from remote `dev`):
-     ```bash
-     git fetch origin dev \
-       && git switch --no-track -c feat/123-sms-login "$(git rev-parse --verify 'FETCH_HEAD^{commit}')"
-     ```
-   - **Lite Single-Trunk** (repositories with `main` only, no `dev` branch):
+   - **AoneFlow** and **Scaled TBD** (from remote `main`):
      ```bash
      git fetch origin main \
+       && git switch --no-track -c feat/123-sms-login "$(git rev-parse --verify 'FETCH_HEAD^{commit}')"
+     ```
+     *(For large AoneFlow features, cut `epic/123-sms-login` from remote `main` and open `<= 400`-line sub-PRs into `epic/123-sms-login`; see [aoneflow.md](aoneflow.md).)*
+   - **Dual-Trunk** (from remote `dev`):
+     ```bash
+     git fetch origin dev \
        && git switch --no-track -c feat/123-sms-login "$(git rev-parse --verify 'FETCH_HEAD^{commit}')"
      ```
 3. **Commit with Conventional Commits:**
@@ -76,8 +78,10 @@ Because GitHub auto-closes `Closes #123` / `Fixes #123` **only when the PR merge
    - `CODEOWNERS` auto-assigns reviewers; aim for a 24-hour review SLA.
    - Focus human review on correctness, maintainability, edge cases, and security; leave formatting to linters.
    - After addressing review comments, click **Re-request review**.
-   - **Standard Dual-Trunk:** Merge into `dev` via **Squash merge** once CI checks pass, conversations are resolved, and required approval (1 reviewer) is granted.
-   - **Lite Single-Trunk:** Merge into `main` via **Squash merge** once CI checks pass, conversations are resolved, and required approvals (`1-2` reviewers) are granted.
+   - **AoneFlow:** Review and **Squash merge** sub-PRs into `epic/*` (or keep a small feature PR labeled `env:dev` for integration testing); merge selected clean `feat/*` / `epic/*` branches into `release/*` when scheduled to ship.
+   - **Scaled TBD:** Merge into `main` via **Squash merge** once CI checks pass, conversations are resolved, and required approvals (`1-2` reviewers) are granted.
+   - **Dual-Trunk:** Merge into `dev` via **Squash merge** once CI checks pass, conversations are resolved, and required approval (1 reviewer) is granted.
 6. **Verify after merge:**
-   - **Standard Dual-Trunk:** Merging to `dev` deploys the `dev` environment automatically for developer self-verification.
-   - **Lite Single-Trunk:** Verify through the repository's `main` CI/CD checks or preview/staging deployment flow, then cut releases via tags or automated release PRs.
+   - **AoneFlow:** Add `env:dev` to integrate into the rebuildable `dev` pool for cross-service testing; final QA regression happens on `staging` from the assembled `release/*` branch.
+   - **Scaled TBD:** Verify through the repository's `main` CI/CD or preview/staging deployment flow; cut `release/*` from `main` for freeze/store review or publish via tags / automated release PRs.
+   - **Dual-Trunk:** Merging to `dev` deploys the `dev` environment automatically for developer self-verification.

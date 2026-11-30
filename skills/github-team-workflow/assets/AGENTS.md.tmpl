@@ -1,28 +1,36 @@
 # Repository Agent Guidelines
 
-- **Workflow spec:** `v1.0`
+- **Workflow spec:** `v1.1`
 - **Full handbook:** `<engineering-repo-handbook-url>`
+- **CLAUDE.md sync:** Keep `AGENTS.md` as the single local source of truth; point `CLAUDE.md` to it via `@AGENTS.md` (cross-platform) or a symlink on macOS/Linux.
 
 ## Branching and Merge Rules
 
-<!-- Keep only the topology this repository uses (Standard Dual-Trunk or Lite Single-Trunk) when adapting this template. -->
+<!-- Keep ONLY the single topology this repository uses (AoneFlow, Scaled TBD, or Dual-Trunk) and delete the other two blocks when bootstrapping this file. -->
 
-- **Standard Dual-Trunk (default):**
+- **Option A — AoneFlow (Clean-Base Selective Release):**
+  - Long-lived production trunk: `main`. Retire personal long-lived branches; never push directly to or force-push `main` or `release/*`.
+  - Cut all `feat/<id>-<slug>`, `epic/<id>-<slug>`, `release/vX.Y.Z`, and `hotfix/<id>-<slug>` branches **only from remote `main`** (`git fetch origin main`). Never cut from `dev`.
+  - For large features (`> 400` lines or multi-round iterations), open `<= 400`-line sub-PRs reviewed and Squash-merged into `epic/<id>-<slug>` before release assembly.
+  - `dev` is a disposable integration pool rebuilt from `origin/main` + open `env:dev` PRs. **Never merge `dev` into `main`, and never merge `dev` back into `feat/*`, `epic/*`, or `release/*`.**
+  - Keep `dev` database migrations Expand-Only (additive/nullable) so removing unselected feature code never breaks the shared `dev` database.
+- **Option B — Scaled Trunk-Based Development (TBD / Release Flow):**
+  - Single long-lived trunk: `main`. Never push directly to or force-push `main`.
+  - Cut short-lived `feat/<id>-<slug>`, `fix/<id>-<slug>`, `chore/<slug>` branches from remote `main` (`git fetch origin main`) and merge to `main` via **Squash merge**.
+  - Hide incomplete features behind Feature Flags so `main` stays releasable at all times.
+  - When scheduled freeze / store review is needed, cut `release/vX.Y.Z` from remote `main`; fix bugs on `main` first, then `cherry-pick -x` into the active `release/*` branch.
+- **Option C — Dual-Trunk:**
   - Long-lived branches: `main` (production) and `dev` (integration). Never push directly to or force-push `main`, `dev`, or `release/*`.
-  - Cut task branches from remote `dev` (`git fetch origin dev`): `feat/<id>-<slug>`, `fix/<id>-<slug>`, `chore/<slug>`, `refactor/<slug>`, `docs/<slug>`.
-  - Merge task branches into `dev` via **Squash merge**.
+  - Cut task branches from remote `dev` (`git fetch origin dev`): `feat/<id>-<slug>`, `fix/<id>-<slug>`, `chore/<slug>`, `refactor/<slug>`, `docs/<slug>`, and merge to `dev` via **Squash merge**.
   - Merge `release/*` and `hotfix/*` into `main` via **Merge commit**.
   - Back-merge `main -> dev` (and freeze-period `release/* -> dev`) via **Merge commit** only—never squash-merge back-merges, and never merge `dev` into `main` or `release/*` (use a temporary `sync/*` branch cut from remote `dev` when diverged).
-- **Lite Single-Trunk (omit `dev`):**
-  - Single long-lived branch: `main`. Never push directly to or force-push `main`.
-  - Cut task branches from remote `main` (`git fetch origin main`) and merge them into `main` via **Squash merge**.
 
 ## Commits, PRs, and Issues
 
 - Use Conventional Commits for commits and PR titles: `<type>(<scope>): <summary>`.
 - Track bugs and features with GitHub Issues (one `type:feature` Issue per affected repo); link PRs with `Fixes #<id>`, `Refs #<id>` (intermediate PRs of a multi-PR feature), or `Closes #<id>` (final PR).
-- Keep PRs focused on a single concern (target `<= 400` lines). Hide incomplete features behind Feature Flags.
-- If a merged PR breaks the integration trunk (`dev`, or `main` in Lite mode), revert it first rather than patching forward.
+- Keep PRs focused on a single concern (target `<= 400` lines). Hide incomplete features behind Feature Flags when merging into a shared release trunk.
+- If a merged PR breaks the integration trunk, revert it first rather than patching forward.
 
 ## Local Development Commands
 
@@ -45,5 +53,5 @@ Replace the commands below with this repository's real toolchain commands:
 ## Security and Release Boundaries
 
 - Never commit secrets, API keys, `.env` files, or credentials; `gitleaks` runs on every PR.
-- Never delete, move, or re-push published `v*` tags.
+- Never delete, move, or re-push published `v*` tags; always verify the approved full commit SHA before tagging.
 - Do not modify deployment credentials or production environment rules inside business repositories; follow the ops repository handbook for releases and rollbacks.

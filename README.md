@@ -10,7 +10,7 @@ A collection of portable Agent Skills for practical development with Codex, Clau
 | --- | --- | --- |
 | [web3-evm-dev](skills/web3-evm-dev/SKILL.md) | EVM contracts, React DApps, DeFi, smart accounts, wallet authentication, and supporting backends | Implemented |
 | [web3-solana-dev](skills/web3-solana-dev/SKILL.md) | Solana programs, React DApps, SPL tokens, DeFi integrations, wallet authentication, and supporting backends | Implemented |
-| [github-team-workflow](skills/github-team-workflow/SKILL.md) | GitHub team branching, Rulesets, split PR CI gates, release/RC promotion, P0 hotfix, Issue/PR templates, and technical design workflows | Implemented |
+| [github-team-workflow](skills/github-team-workflow/SKILL.md) | GitHub team collaboration across AoneFlow, Scaled TBD, and Dual-Trunk: layered Rulesets, split PR CI gates, release/RC promotion, mobile App rollout, hotfix, and design docs | Implemented |
 
 Choose the skill for the target task or ecosystem. Each skill is self-contained and can be installed separately or together.
 
@@ -101,7 +101,7 @@ These paths concern local agents. A cloud agent cannot automatically read your m
 
 ### Verify and use the skill
 
-Confirm that `SKILL.md` and all of the selected skill's references exist at the destination: eight references for EVM, six for Solana, and four references (plus `assets/` and `scripts/`) for `github-team-workflow`. The examples below use `web3-evm-dev`; substitute `web3-solana-dev` or `github-team-workflow` when checking or invoking those skills:
+Confirm that `SKILL.md` and all of the selected skill's references exist at the destination: eight references for EVM, six for Solana, and five references (plus `assets/` and `scripts/`) for `github-team-workflow`. The examples below use `web3-evm-dev`; substitute `web3-solana-dev` or `github-team-workflow` when checking or invoking those skills:
 
 - **Codex:** use the skill selector or `/skills` in CLI/IDE, then mention `$web3-evm-dev`. Restart if a newly installed skill does not appear.
 - **Claude Code / Cursor:** invoke `/web3-evm-dev`; Cursor also offers skill selection with `@`.
@@ -141,8 +141,8 @@ jean-skills/
 │   └── github-team-workflow/
 │       ├── SKILL.md
 │       ├── agents/openai.yaml
-│       ├── references/        # Daily dev, release/hotfix, repo bootstrap, and tech design
-│       ├── assets/            # Issue/PR templates, split PR CI workflows, AGENTS.md & design templates
+│       ├── references/        # AoneFlow, daily dev, release/hotfix, repo bootstrap, and tech design
+│       ├── assets/            # Issue/PR templates, PR CI & dev-rebuild workflows, AGENTS.md & design templates
 │       └── scripts/           # Idempotent GitHub label initialization script
 └── evals/
     ├── web3-evm-dev/scenarios.md
