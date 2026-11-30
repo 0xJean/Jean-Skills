@@ -1,0 +1,4 @@
+interface:
+  display_name: "GitHub Dual-Trunk Workflow"
+  short_description: "Bootstrap and run Dual-Trunk GitHub dev and release flows"
+  default_prompt: "Use $github-workflow-dual-trunk to set up or execute this Dual-Trunk GitHub collaboration workflow."

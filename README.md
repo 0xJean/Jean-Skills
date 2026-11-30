@@ -10,9 +10,11 @@ A collection of portable Agent Skills for practical development with Codex, Clau
 | --- | --- | --- |
 | [web3-evm-dev](skills/web3-evm-dev/SKILL.md) | EVM contracts, React DApps, DeFi, smart accounts, wallet authentication, and supporting backends | Implemented |
 | [web3-solana-dev](skills/web3-solana-dev/SKILL.md) | Solana programs, React DApps, SPL tokens, DeFi integrations, wallet authentication, and supporting backends | Implemented |
-| [github-team-workflow](skills/github-team-workflow/SKILL.md) | GitHub team collaboration across AoneFlow, Scaled TBD, and Dual-Trunk: layered Rulesets, split PR CI gates, release/RC promotion, mobile App rollout, hotfix, and design docs | Implemented |
+| [github-workflow-aoneflow](skills/github-workflow-aoneflow/SKILL.md) | GitHub collaboration with **AoneFlow** (clean-base selective release): cut all branches from `main`, rebuildable `dev` pool (`rebuild-dev.yml`), `epic/*` small PRs, split non-App/App trains, Expand-Only DB, layered Rulesets, and P0 hotfix | Implemented |
+| [github-workflow-tbd](skills/github-workflow-tbd/SKILL.md) | GitHub collaboration with **Scaled Trunk-Based Development (TBD / Release Flow)**: single `main` trunk, Squash-merged short-lived branches, Feature Flags, continuous tags or `release-please`, `main`-first `cherry-pick -x` freezes, and layered Rulesets | Implemented |
+| [github-workflow-dual-trunk](skills/github-workflow-dual-trunk/SKILL.md) | GitHub collaboration with **Dual-Trunk** (`dev -> release/* -> main -> dev`): split `dev`/`main` PR CI gates, Feature Flags on `dev`, verified RC artifact promotion, Merge-commit back-merge (`sync-main-to-dev.yml`), layered Rulesets, and P0 hotfix | Implemented |
 
-Choose the skill for the target task or ecosystem. Each skill is self-contained and can be installed separately or together.
+Choose the skill for the target task or ecosystem. Each skill is self-contained and can be installed separately or together—except for the three `github-workflow-*` skills, where you should **install only the single topology your repository uses** (AoneFlow, Scaled TBD, or Dual-Trunk) so branching and merge rules never conflict.
 
 ## Installation
 
@@ -66,10 +68,12 @@ To install the Solana skill:
 npx skills add 0xJean/Jean-Skills --skill web3-solana-dev --agent claude-code --global --copy
 ```
 
-To install the GitHub team workflow skill:
+To install a GitHub workflow skill, pick **one** topology matching your repository (`github-workflow-aoneflow`, `github-workflow-tbd`, or `github-workflow-dual-trunk`):
 
 ```bash
-npx skills add 0xJean/Jean-Skills --skill github-team-workflow --agent claude-code --global --copy
+npx skills add 0xJean/Jean-Skills --skill github-workflow-aoneflow --agent claude-code --global --copy
+# Or: --skill github-workflow-tbd
+# Or: --skill github-workflow-dual-trunk
 ```
 
 For project scope, run inside the target project and omit `--global`. Multiple IDs target several agents:
@@ -93,7 +97,7 @@ The skill uses the open [Agent Skills format](https://agentskills.io/specificati
 | [Gemini CLI](https://geminicli.com/docs/cli/using-agent-skills/) | `gemini-cli` | `.gemini/skills/` | `~/.gemini/skills/` |
 | [OpenCode](https://opencode.ai/docs/skills/) | `opencode` | `.opencode/skills/` | `~/.config/opencode/skills/` |
 
-For manual installation, clone/download [this repository](https://github.com/0xJean/Jean-Skills), then copy **the entire `skills/<skill-name>/` folder** (such as `skills/web3-evm-dev/`, `skills/web3-solana-dev/`, or `skills/github-team-workflow/`) into the chosen directory. The result must be `<skill-directory>/<skill-name>/SKILL.md` with its sibling `references/`, `assets/`, and `scripts/` (when present) intact. Downloading only `SKILL.md` breaks the supporting references. Inspect an existing destination before updating it, and avoid duplicate installations in multiple directories read by the same agent.
+For manual installation, clone/download [this repository](https://github.com/0xJean/Jean-Skills), then copy **the entire `skills/<skill-name>/` folder** (such as `skills/web3-evm-dev/`, `skills/web3-solana-dev/`, `skills/github-workflow-aoneflow/`, `skills/github-workflow-tbd/`, or `skills/github-workflow-dual-trunk/`) into the chosen directory. The result must be `<skill-directory>/<skill-name>/SKILL.md` with its sibling `references/`, `assets/`, and `scripts/` (when present) intact. Downloading only `SKILL.md` breaks the supporting references. Inspect an existing destination before updating it, and avoid duplicate installations in multiple directories read by the same agent.
 
 `agents/openai.yaml` supplies optional Codex/OpenAI UI metadata; the shared instructions do not depend on it. Keep it with the folder, without expecting other agents to use its appearance or invocation settings. This repository distributes standalone skills, not a Claude or Cursor plugin marketplace; their native marketplace import flows require additional packaging.
 
@@ -101,7 +105,7 @@ These paths concern local agents. A cloud agent cannot automatically read your m
 
 ### Verify and use the skill
 
-Confirm that `SKILL.md` and all of the selected skill's references exist at the destination: eight references for EVM, six for Solana, and five references (plus `assets/` and `scripts/`) for `github-team-workflow`. The examples below use `web3-evm-dev`; substitute `web3-solana-dev` or `github-team-workflow` when checking or invoking those skills:
+Confirm that `SKILL.md` and all of the selected skill's references exist at the destination: eight references for EVM, six for Solana, and four references (plus `assets/` and `scripts/`) for each of `github-workflow-aoneflow`, `github-workflow-tbd`, and `github-workflow-dual-trunk`. The examples below use `web3-evm-dev`; substitute `web3-solana-dev` or your chosen `github-workflow-*` skill when checking or invoking those skills:
 
 - **Codex:** use the skill selector or `/skills` in CLI/IDE, then mention `$web3-evm-dev`. Restart if a newly installed skill does not appear.
 - **Claude Code / Cursor:** invoke `/web3-evm-dev`; Cursor also offers skill selection with `@`.
@@ -138,16 +142,30 @@ jean-skills/
 │   │       ├── backend.md
 │   │       ├── tokens-defi.md
 │   │       └── deployment.md
-│   └── github-team-workflow/
+│   ├── github-workflow-aoneflow/
+│   │   ├── SKILL.md
+│   │   ├── agents/openai.yaml
+│   │   ├── references/        # AoneFlow bootstrap, daily dev, selective release/hotfix, tech design
+│   │   ├── assets/            # Templates, pr-feature.yml, pr-main.yml, rebuild-dev.yml, AGENTS.md.tmpl
+│   │   └── scripts/           # Idempotent label script (includes env:dev and qa-approved)
+│   ├── github-workflow-tbd/
+│   │   ├── SKILL.md
+│   │   ├── agents/openai.yaml
+│   │   ├── references/        # Scaled TBD / Release Flow bootstrap, daily dev, release/hotfix, tech design
+│   │   ├── assets/            # Templates, pr-ci.yml, AGENTS.md.tmpl
+│   │   └── scripts/           # Idempotent label script
+│   └── github-workflow-dual-trunk/
 │       ├── SKILL.md
 │       ├── agents/openai.yaml
-│       ├── references/        # AoneFlow, daily dev, release/hotfix, repo bootstrap, and tech design
-│       ├── assets/            # Issue/PR templates, PR CI & dev-rebuild workflows, AGENTS.md & design templates
-│       └── scripts/           # Idempotent GitHub label initialization script
+│       ├── references/        # Dual-Trunk bootstrap, daily dev, release/hotfix, tech design
+│       ├── assets/            # Templates, pr-dev.yml, pr-main.yml, sync-main-to-dev.yml, AGENTS.md.tmpl
+│       └── scripts/           # Idempotent label script
 └── evals/
     ├── web3-evm-dev/scenarios.md
     ├── web3-solana-dev/scenarios.md
-    └── github-team-workflow/scenarios.md
+    ├── github-workflow-aoneflow/scenarios.md
+    ├── github-workflow-tbd/scenarios.md
+    └── github-workflow-dual-trunk/scenarios.md
 ```
 
 `skills/` contains distributable skills. `evals/` contains evaluation tasks for maintainers. A skill does not depend on the repository root, another skill, or `evals/` at runtime. Add `scripts/` or `assets/` inside a skill only when there is a concrete need.
@@ -235,12 +253,17 @@ Check account-layout compatibility, IDL/client consistency, and authorities; do 
 ```
 
 ```text
-Use the github-team-workflow skill to bootstrap .github templates, split dev/main PR CI gates,
-and AGENTS.md for this repository without overwriting our existing CI checks.
+Use the github-workflow-aoneflow skill to bootstrap .github templates, pr-feature.yml,
+pr-main.yml, rebuild-dev.yml, and AGENTS.md without overwriting our existing CI checks.
 ```
 
 ```text
-Use the github-team-workflow skill to prepare a P0 hotfix from main for Issue #789,
+Use the github-workflow-tbd skill to fix bug #456 on main first, then cherry-pick -x
+into the active release/v2.1.0 freeze branch and prepare the v2.1.0-rc.2 tag checklist.
+```
+
+```text
+Use the github-workflow-dual-trunk skill to prepare a P0 hotfix from main for Issue #789,
 outline staging validation and release tagging, and open the Merge commit back-merge PR to dev.
 ```
 
@@ -285,4 +308,4 @@ lychee --config .lychee.toml --no-progress 'README*.md' 'skills/**/*.md' 'evals/
 
 Scheduled and manually dispatched workflows become available after merging them into the default branch. This change does not alter branch protection; maintainers can select **Validate skills** as a required check after it has run.
 
-See the [EVM evaluation scenarios](evals/web3-evm-dev/scenarios.md), [Solana evaluation scenarios](evals/web3-solana-dev/scenarios.md), and [GitHub team workflow evaluation scenarios](evals/github-team-workflow/scenarios.md) for inputs, environment requirements, and acceptance criteria. Structural validation does not establish behavioral correctness; execution records must distinguish completed checks, partial verification, and checks not run.
+See the [EVM evaluation scenarios](evals/web3-evm-dev/scenarios.md), [Solana evaluation scenarios](evals/web3-solana-dev/scenarios.md), [AoneFlow evaluation scenarios](evals/github-workflow-aoneflow/scenarios.md), [Scaled TBD evaluation scenarios](evals/github-workflow-tbd/scenarios.md), and [Dual-Trunk evaluation scenarios](evals/github-workflow-dual-trunk/scenarios.md) for inputs, environment requirements, and acceptance criteria. Structural validation does not establish behavioral correctness; execution records must distinguish completed checks, partial verification, and checks not run.

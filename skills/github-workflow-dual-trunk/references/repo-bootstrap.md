@@ -1,6 +1,6 @@
-# Repository Bootstrap and Governance
+# Dual-Trunk Repository Bootstrap and Governance
 
-Use this reference when bootstrapping a new repository, auditing an existing repository's GitHub collaboration setup, generating `.github/` files, configuring Rulesets and Environments, or authoring `AGENTS.md` and `CONTRIBUTING.md`.
+Use this reference when bootstrapping a new Dual-Trunk (`dev -> release/* -> main -> dev`) repository, auditing an existing Dual-Trunk repository's GitHub collaboration setup, generating `.github/` files, configuring layered Rulesets and Environments, or authoring `AGENTS.md` and `CONTRIBUTING.md`.
 
 ## Repository file layout
 
@@ -19,10 +19,9 @@ Use this reference when bootstrapping a new repository, auditing an existing rep
     pr-main.yml          # Strict release/hotfix gate targeting main only
     deploy-dev.yml       # Auto-deploy dev on push to dev (calls ops reusable workflow)
     deploy-staging.yml   # Auto-deploy staging on v*-rc.* tag (calls ops reusable workflow)
-    release.yml          # Create GitHub Release & promote artifact to production on v* tag
-    sync-main-to-dev.yml # Dual-Trunk: open main -> dev PR (or emit sync/* guide when diverged)
-    rebuild-dev.yml      # AoneFlow: rebuild disposable dev pool from origin/main + env:dev PRs
-AGENTS.md                # Self-contained agent instructions (<= 200 lines)
+    release.yml          # Create GitHub Release & promote verified RC artifact to production on v* tag
+    sync-main-to-dev.yml # Open main -> dev PR (or emit sync/* guide when diverged)
+AGENTS.md                # Self-contained Dual-Trunk agent instructions (<= 200 lines)
 CONTRIBUTING.md          # Human quick-start + link to full handbook
 docs/design/             # Single-repo large feature design docs (NNNN-short-name.md)
 ```
@@ -33,7 +32,7 @@ Keep `pr-dev.yml` and `pr-main.yml` separate so daily `dev` PRs stay fast (< 10 
 
 | Aspect | `pr-dev.yml` (`branches: [dev, 'release/*']`) | `pr-main.yml` (`branches: [main]`) |
 | --- | --- | --- |
-| Allowed head branches | To `dev`: `feat/*`, `fix/*`, `chore/*`, `refactor/*`, `docs/*`, `main`, `release/*`, `sync/*`. To `release/*`: `fix/*`, `docs/*`, `chore/*` only (code freeze). | **Only** `release/*` and `hotfix/*` (fail all others) |
+| Allowed head branches | To `dev`: `feat/*`, `fix/*`, `chore/*`, `refactor/*`, `docs/*`, `test/*`, `ci/*`, `perf/*`, `main`, `release/*`, `sync/*`. To `release/*`: `fix/*`, `docs/*`, `chore/*` only (code freeze). | **Only** `release/*` and `hotfix/*` (fail all others) |
 | Required checks | Lint, unit tests + coverage, build, Conventional Commit PR title, branch-name check, `gitleaks` secret scan | All `dev` checks + integration/E2E tests, CodeQL, `dependency-review` (block high/critical), DB migration check, release checklist / `qa-approved` signal |
 | Non-blocking helpers | Path labeler, PR size warning (> 400 lines), advisory Issue-link warning on `feat/*`/`fix/*`, AI review comments | Change summary, AI review (advisory only, never counts as approval) |
 | Human approval | 1 reviewer (`CODEOWNERS` optional) | 2 reviewers including `CODEOWNERS` (P0 hotfix bypasses Ruleset #3—2nd approval and `CODEOWNERS` unless moved to #2—while baseline #2 keeps >= 1 review + full CI enforced) |
@@ -45,21 +44,9 @@ Keep `pr-dev.yml` and `pr-main.yml` separate so daily `dev` PRs stay fast (< 10 
 - **Pre-merge (`PR -> main`):** Apply `qa-approved` before merging when using `pr-main.yml` as-is. If designated QA identity must be enforced before merge, replace `qa-gate` with a QA team PR review requirement (`CODEOWNERS` / Ruleset) or a workflow check verifying an `APPROVED` review from a QA team member.
 - **Post-merge deployment (`production` Environment):** GitHub Environment Required Reviewers runs **after** the `vX.Y.Z` tag is pushed on `main` (at deployment time) and does not satisfy `pr-main.yml`'s `qa-gate` job; configure it as a separate deployment gate (or remove `qa-gate` if pre-merge label gating is not desired).
 
-### Adapting by topology
-
-- **AoneFlow (Clean-Base Selective Release):**
-  - Use [rebuild-dev.yml](../assets/workflows/rebuild-dev.yml) instead of `sync-main-to-dev.yml`, and grant `dev` force-push Ruleset bypass **only** to the dedicated `DEV_REBUILD_TOKEN` GitHub App (humans remain blocked).
-  - Target `pr-dev.yml` at `epic/*` and `release/*` (allowing `feat/*`, `fix/*`, `docs/*`, `chore/*` into `epic/*` and during `release/*` batch assembly; restrict to `fix/*`, `docs/*`, `chore/*` during freeze), and keep `pr-main.yml` targeting `main` only. See [aoneflow.md](aoneflow.md).
-- **Scaled Trunk-Based Development (TBD / Release Flow):**
-  - Omit `sync-main-to-dev.yml` and `rebuild-dev.yml`; adapt `pr-dev.yml` as `.github/workflows/pr-ci.yml` targeting `branches: [main]` (and `'release/*'` if using Release Flow freeze branches), trimming `main`, `release/*`, and `sync/*` from `branch-check` (add `release-please--*` if using `release-please`).
-  - Protect `main` (1-2 reviewers, Squash merge, linear history optional), `release/*` if used, and `v*` tags (using the two layered Tag Rulesets below).
-  - Automated release PR tools such as `release-please` work cleanly when not using manual `release/*` branches.
-- **Dual-Trunk:**
-  - Use `pr-dev.yml` (`branches: [dev, 'release/*']`), `pr-main.yml` (`branches: [main]`), and `sync-main-to-dev.yml` as shown in the table above.
-
 ## GitHub Rulesets configuration
 
-GitHub Ruleset bypass permissions apply to an **entire Ruleset**, and `Restrict creations` blocks everyone *except* actors in that Ruleset's bypass list. Use **layered Rulesets** so P0 hotfix bypasses cannot skip mandatory CI or the first reviewer, and so Release Managers can create new `v*` tags without being able to update or delete published tags:
+GitHub Ruleset bypass permissions apply to an **entire Ruleset**, and `Restrict creations` / `Restrict deletions` block everyone *except* actors in that Ruleset's bypass list. Use **layered Rulesets** so P0 hotfix bypasses cannot skip mandatory CI or the first reviewer, and so Release Managers can create new `v*` tags without being able to update or delete published tags:
 
 | Ruleset | Target | Rules enabled | Bypass list | Purpose |
 | --- | --- | --- | --- | --- |
@@ -71,7 +58,7 @@ GitHub Ruleset bypass permissions apply to an **entire Ruleset**, and `Restrict 
 | **6. `v*` Tag Creation** | Tag `v*` | `Restrict creations` only | **Maintainers / Release Managers** | Allows only Maintainers / Release Managers to push new `v*` tags without granting delete/update bypass on #5 |
 
 Also enable **Settings -> General -> Pull Requests** and check Actions permissions:
-- Enable **Allow squash merging** (default for task PRs) and **Allow merge commits** (required for `release/* -> main`, `hotfix/* -> main`, `main -> dev`, `release/* -> dev`, and `sync/* -> dev`).
+- Enable **Allow squash merging** (default for task PRs into `dev`) and **Allow merge commits** (required for `release/* -> main`, `hotfix/* -> main`, `main -> dev`, `release/* -> dev`, and `sync/* -> dev`).
 - Enable **Automatically delete head branches** (applies to unprotected task branches; branches covered by a `Restrict deletions` Ruleset—such as `release/*`—are not auto-deleted and must be deleted manually by a role with deletion bypass, or retained).
 - For [sync-main-to-dev.yml](../assets/workflows/sync-main-to-dev.yml), enable **Allow GitHub Actions to create and approve pull requests**; on GitHub.com, `pull_request` (`opened`/`synchronize`/`reopened`) runs created with the default `GITHUB_TOKEN` pause awaiting manual approval from a user with write access—keep `GITHUB_TOKEN` if manual approval is acceptable, or supply a GitHub App token (preferred) or fine-grained PAT for unattended CI runs.
 
@@ -90,7 +77,7 @@ Keep application rules in each business repository and deployment pipelines/prod
 
 | Artifact | Location | Purpose |
 | --- | --- | --- |
-| Daily rules (branches, commits, PRs, Issues) | Each business repo (`AGENTS.md`, `CONTRIBUTING.md`, `.github/`) | Self-contained so newcomers and AI agents reading only the current repo get complete rules |
+| Daily rules (Dual-Trunk branches, commits, PRs, Issues) | Each business repo (`AGENTS.md`, `CONTRIBUTING.md`, `.github/`) | Self-contained so newcomers and AI agents reading only the current repo get complete rules |
 | Single-repo large design docs | Each business repo (`docs/design/`) | Versioned alongside code |
 | Full handbook, tag contract, cross-repo designs | Shared governance repo (e.g. `engineering/handbook/`, `engineering/designs/`) | Single source of truth; tag contract changes require joint dev + ops approval |
 | Default org templates | Org-level `.github` repo | Fallback Issue/PR templates for repos without local overrides |
@@ -98,22 +85,21 @@ Keep application rules in each business repository and deployment pipelines/prod
 
 ### `AGENTS.md` guidelines
 
-- Keep `AGENTS.md` under **200 lines**, include a ruleset version header (e.g. `Workflow spec: v1.1`), and keep **only** the repository's selected topology block (delete the other two options from [AGENTS.md.tmpl](../assets/AGENTS.md.tmpl)).
-- **Include:** branch naming, commit and PR conventions, Issue linking, common local dev/test commands, security rules, and a short summary of design-doc tiers.
+- Keep `AGENTS.md` under **200 lines**, include a ruleset version header (e.g. `Workflow spec: v1.1 (Dual-Trunk)`), and keep it synced across `main` and `dev` so `CLAUDE.md` (`@AGENTS.md`) never drifts.
+- **Include:** `dev`/`main` branch rules, Feature Flag discipline, Merge-commit back-merge rule, Conventional Commits, Issue linking, common local dev/test commands, security rules, and design-doc tiers.
 - **Omit (link instead):** server topology, full release runbooks, and verbose copies of rules already enforced by GitHub Rulesets.
-- Keep `AGENTS.md` as the single local source of truth; point `CLAUDE.md` to it using `@AGENTS.md` (safe on macOS, Linux, and Windows) or a symlink on macOS/Linux to avoid drift.
 
 ## Bootstrap execution checklist
 
-When asked to bootstrap or audit a repository:
+When asked to bootstrap or audit a Dual-Trunk repository:
 1. Inspect existing `.github/`, `AGENTS.md`, `CONTRIBUTING.md`, `docs/design/`, and stack files (`package.json`, `pyproject.toml`, `go.mod`, `Cargo.toml`, etc.).
 2. **Apply non-destructive precedence rules:**
    - **Missing files:** Create and adapt them from `assets/` to the repository's real toolchain and conventions:
      - `.github/pull_request_template.md`
      - `.github/ISSUE_TEMPLATE/{bug,feature,hotfix,config}.yml`
      - `.github/workflows/{pr-dev,pr-main,sync-main-to-dev}.yml` (adapted to the repo's real lint/test/build commands)
-     - `AGENTS.md` (from [AGENTS.md.tmpl](../assets/AGENTS.md.tmpl)) and `CONTRIBUTING.md`
+     - `AGENTS.md` (from [AGENTS.md.tmpl](../assets/AGENTS.md.tmpl)), `CLAUDE.md` (`@AGENTS.md`), and `CONTRIBUTING.md`
      - `.github/CODEOWNERS` (ask for team/user handles if unknown)
-   - **Existing files:** Never silently overwrite existing templates, workflows, `CODEOWNERS`, or `AGENTS.md`. Compare them against the baseline, report missing checks or conflicts (such as a missing `main`/`sync/*` exemption in `pr-dev.yml`), and ask before performing an incremental merge that preserves repository-specific fields and CI jobs.
-3. If `gh` is authenticated and the user approves, run [scripts/init-labels.sh](../scripts/init-labels.sh) to sync standard labels (`--force` updates matching standard label colors/descriptions without deleting other custom labels).
-4. Report the exact manual GitHub UI steps remaining (Rulesets, Environments, Secrets, default branch choice).
+   - **Existing files:** Never silently overwrite existing templates, workflows, `CODEOWNERS`, or `AGENTS.md`. Compare them against the Dual-Trunk baseline, report missing checks or conflicts (such as a missing `main`/`release/*`/`sync/*` exemption in `pr-dev.yml`), and ask before performing an incremental merge that preserves repository-specific fields and CI jobs.
+3. If `gh` is authenticated and the user approves, run [scripts/init-labels.sh](../scripts/init-labels.sh) to sync standard labels (`--force` updates matching standard label colors/descriptions without deleting custom labels).
+4. Report the exact manual GitHub UI steps remaining (layered Rulesets, Environments, Secrets, default branch choice `dev` vs `main`, and `Allow GitHub Actions to create and approve pull requests`).

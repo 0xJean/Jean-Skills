@@ -1,0 +1,4 @@
+interface:
+  display_name: "GitHub AoneFlow Workflow"
+  short_description: "Bootstrap and run AoneFlow GitHub dev and release flows"
+  default_prompt: "Use $github-workflow-aoneflow to set up or execute this AoneFlow GitHub collaboration workflow."

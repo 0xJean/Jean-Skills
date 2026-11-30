@@ -1,0 +1,43 @@
+# Repository Agent Guidelines
+
+- **Workflow spec:** `v1.1` (Scaled Trunk-Based Development / Release Flow)
+- **Full handbook:** `<engineering-repo-handbook-url>`
+- **CLAUDE.md sync:** Keep `AGENTS.md` as the single local source of truth; point `CLAUDE.md` to it via `@AGENTS.md` (cross-platform) or a symlink on macOS/Linux.
+
+## Branching and Merge Rules (Scaled TBD)
+
+- Single long-lived trunk: `main` (no `dev` branch and no personal long-lived branches). Never push directly to or force-push `main` or `release/*`.
+- Cut short-lived branches (`feat/<id>-<slug>`, `fix/<id>-<slug>`, `hotfix/<id>-<slug>`, `chore/<slug>`, `refactor/<slug>`, `docs/<slug>`) strictly from remote `main` (`git fetch origin main`), target `<= 400` lines and `<= 1-2` days lifespan, and merge to `main` via **Squash merge**.
+- Keep `main` releasable at all times: hide incomplete features behind default-off **Feature Flags** (and create follow-up Issues to retire stale flags).
+- If a merged PR breaks `main`, **revert** it first rather than patching forward on a broken trunk.
+- When scheduled freeze / mobile store review branches (`release/vX.Y.Z`) are used, cut them from remote `main`; **fix every freeze bug and hotfix on `main` FIRST**, then port it to the active `release/vX.Y.Z` via `git cherry-pick -x` through a PR (`cherry-pick/*`, `fix/*`, or `hotfix/*`). Never fix exclusively on `release/*`.
+
+## Commits, PRs, and Issues
+
+- Use Conventional Commits for commits and PR titles: `<type>(<scope>): <summary>`.
+- Track bugs and features with GitHub Issues (one `type:feature` Issue per affected repo); link PRs with `Fixes #<id>`, `Refs #<id>` (intermediate PRs of a multi-PR feature), or `Closes #<id>` (final PR).
+- Keep PRs small, focused, and paired with automated tests covering both Flag-On and Flag-Off paths where applicable.
+
+## Local Development Commands
+
+Replace the commands below with this repository's real toolchain commands:
+
+```bash
+# Install dependencies: <install-cmd>
+# Lint:                 <lint-cmd>
+# Unit tests:           <test-cmd>
+# Build:                <build-cmd>
+```
+
+## Technical Design Tiers
+
+- **Small** (single module, no API/DB change): brief notes in the feature Issue.
+- **Medium** (API change or multi-module): one-page design in the feature Issue; 1-2 peer reviews before coding.
+- **Large (single repo)** (DB schema, new tech, architectural impact): `docs/design/NNNN-short-name.md` reviewed via PR.
+- **Cross-repo**: `<engineering-repo>/designs/NNNN-short-name.md` reviewed by owners of all affected repos.
+
+## Security and Release Boundaries
+
+- Never commit secrets, API keys, `.env` files, or credentials; `gitleaks` runs on every PR.
+- Never delete, move, or re-push published `v*` tags; always verify the approved full commit SHA before tagging.
+- Do not modify deployment credentials or production environment rules inside business repositories; follow the ops repository handbook for releases and rollbacks.
