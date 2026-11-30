@@ -1,0 +1,98 @@
+# Template workflow: replace the intentional fail-closed `exit 1` placeholder
+# in the `ci` job with this repository's real lint, test, and build commands
+# before committing, otherwise every matching PR will fail.
+name: PR CI (Scaled TBD)
+
+on:
+  pull_request:
+    branches: [main, 'release/*']
+    types: [opened, edited, synchronize, reopened]
+
+permissions:
+  contents: read
+  pull-requests: read
+
+jobs:
+  branch-check:
+    name: Validate source branch (Scaled TBD)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Enforce allowed source branches for main and release/*
+        env:
+          HEAD_REF: ${{ github.head_ref }}
+          BASE_REF: ${{ github.base_ref }}
+        run: |
+          if [[ "$BASE_REF" == release/* ]]; then
+            # Release Flow freeze branches accept only bug/hotfix cherry-picks from main, docs, or release chores.
+            if [[ "$HEAD_REF" =~ ^(fix|hotfix|cherry-pick|docs|chore)/.+ ]]; then
+              echo "Allowed release freeze branch '$HEAD_REF' for '$BASE_REF'."
+            else
+              echo "Release Flow '$BASE_REF' accepts only fix/*, hotfix/*, cherry-pick/*, docs/*, or chore/* (land on main first, then cherry-pick -x); got '$HEAD_REF'."
+              exit 1
+            fi
+          elif [[ "$HEAD_REF" =~ ^(feat|fix|hotfix|chore|refactor|docs|test|ci|perf)/.+ || "$HEAD_REF" =~ ^release-please--.+ ]]; then
+            echo "Allowed source branch '$HEAD_REF' for '$BASE_REF'."
+          else
+            echo "Invalid source branch '$HEAD_REF' for '$BASE_REF'. Use feat/*, fix/*, hotfix/*, chore/*, refactor/*, docs/*, test/*, ci/*, perf/*, or release-please--*."
+            exit 1
+          fi
+
+  title-lint:
+    name: Validate Conventional Commit PR title
+    runs-on: ubuntu-latest
+    steps:
+      - uses: amannn/action-semantic-pull-request@v5
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+  dependency-review:
+    name: Dependency vulnerability review
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      # Note: dependency-review-action requires GitHub Dependency Graph (and GitHub
+      # Code Security / Advanced Security on private repositories). For private repos
+      # without it, replace with a stack-native audit tool (e.g. npm/pip/govulncheck).
+      - uses: actions/dependency-review-action@v4
+        with:
+          fail-on-severity: high
+
+  secret-scan:
+    name: Gitleaks secret scan
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      # Note: gitleaks-action@v2 requires GITLEAKS_LICENSE on GitHub Organization repos.
+      # For org repos without a license, run the open-source gitleaks CLI binary or enable GitHub Secret Scanning.
+      - uses: gitleaks/gitleaks-action@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITLEAKS_LICENSE: ${{ secrets.GITLEAKS_LICENSE }}
+
+  issue-link-advisory:
+    name: Advisory Issue link check
+    runs-on: ubuntu-latest
+    if: startsWith(github.head_ref, 'feat/') || startsWith(github.head_ref, 'fix/') || startsWith(github.head_ref, 'hotfix/')
+    steps:
+      - name: Warn if PR body does not reference an Issue
+        env:
+          PR_BODY: ${{ github.event.pull_request.body }}
+        run: |
+          if printf '%s\n' "$PR_BODY" | grep -Eiq '(close[sd]?|fix(e[sd])?|resolve[sd]?|refs?)[[:space:]]+([A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+)?#[0-9]+'; then
+            echo "Linked Issue reference found."
+          else
+            echo "::warning::Consider linking a GitHub Issue in the PR description (Closes #123, Fixes #123, or Refs #123 for intermediate PRs)."
+          fi
+
+  ci:
+    name: Lint, tests, and build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      # Adapt the setup and verification commands below to this repository's stack.
+      - name: Run repository checks
+        run: |
+          echo "Configure lint, unit/integration tests (with coverage), and build commands for this repository."
+          exit 1

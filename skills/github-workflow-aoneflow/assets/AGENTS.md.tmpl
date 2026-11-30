@@ -1,0 +1,45 @@
+# Repository Agent Guidelines
+
+- **Workflow spec:** `v1.1` (AoneFlow — Clean-Base Selective Release)
+- **Full handbook:** `<engineering-repo-handbook-url>`
+- **CLAUDE.md sync:** Keep `AGENTS.md` as the single local source of truth; point `CLAUDE.md` to it via `@AGENTS.md` (cross-platform) or a symlink on macOS/Linux.
+
+## Branching and Merge Rules (AoneFlow)
+
+- Long-lived production trunk: `main`. Retire personal long-lived branches; never push directly to or force-push `main` or `release/*`.
+- Cut all `feat/<id>-<slug>`, `epic/<id>-<slug>`, `release/vX.Y.Z`, and `hotfix/<id>-<slug>` branches **only from remote `main`** (`git fetch origin main`). Never cut from `dev`.
+- For large features (`> 400` lines or multi-round iterations), open `<= 400`-line sub-PRs reviewed and **Squash-merged** into `epic/<id>-<slug>` before selective release assembly.
+- `dev` is a disposable integration pool rebuilt cleanly from `origin/main` plus open `env:dev` PRs via `rebuild-dev.yml`. **Never merge `dev` into `main`, and never merge `dev` back into `feat/*`, `epic/*`, or `release/*`.**
+- Merge selected clean `feat/*` / `epic/*` branches into `release/vX.Y.Z`, validate on `staging`, and merge `release/*` or `hotfix/*` into `main` via **Merge commit**.
+- Keep all `dev` database migrations **Expand-Only** (additive tables, nullable columns, safe defaults) so dropping unselected feature code never breaks the shared `dev` database.
+
+## Commits, PRs, and Issues
+
+- Use Conventional Commits for commits and PR titles: `<type>(<scope>): <summary>`.
+- Track bugs and features with GitHub Issues (one `type:feature` Issue per affected repo); link PRs with `Fixes #<id>`, `Refs #<id>` (intermediate sub-PRs), or `Closes #<id>` (final PR).
+- Keep PRs focused on a single concern (target `<= 400` lines). Add the `env:dev` label to open PRs that should be integrated into the shared `dev` environment.
+- If a conflict occurs during `dev` rebuild, resolve it only on a temporary `dev`-side integration branch or coordinate ship order on `main`—never merge `dev` into the feature branch.
+
+## Local Development Commands
+
+Replace the commands below with this repository's real toolchain commands:
+
+```bash
+# Install dependencies: <install-cmd>
+# Lint:                 <lint-cmd>
+# Unit tests:           <test-cmd>
+# Build:                <build-cmd>
+```
+
+## Technical Design Tiers
+
+- **Small** (single module, no API/DB change): brief notes in the feature Issue.
+- **Medium** (API change or multi-module): one-page design in the feature Issue; 1-2 peer reviews before coding.
+- **Large (single repo)** (DB schema, new tech, architectural impact): `docs/design/NNNN-short-name.md` reviewed via PR.
+- **Cross-repo**: `<engineering-repo>/designs/NNNN-short-name.md` reviewed by owners of all affected repos.
+
+## Security and Release Boundaries
+
+- Never commit secrets, API keys, `.env` files, or credentials; `gitleaks` runs on every PR.
+- Never delete, move, or re-push published `v*` tags; always verify the approved full commit SHA before tagging.
+- Do not modify deployment credentials or production environment rules inside business repositories; follow the ops repository handbook for releases and rollbacks.

@@ -1,0 +1,4 @@
+interface:
+  display_name: "GitHub Scaled TBD Workflow"
+  short_description: "Bootstrap and run Scaled TBD GitHub dev and release flows"
+  default_prompt: "Use $github-workflow-tbd to set up or execute this Scaled Trunk-Based Development GitHub workflow."
